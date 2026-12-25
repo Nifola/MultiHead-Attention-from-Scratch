@@ -1,0 +1,55 @@
+
+import torch
+import torch.nn as nn
+
+class MultiheadAttention(nn.Module):
+  def __init__(self, embed_dim, num_heads, dropout=0.1):
+    super().__init__()
+    self.h = num_heads
+    self.d = embed_dim // num_heads
+    self.q_proj = nn.Linear(embed_dim, embed_dim)
+    self.k_proj = nn.Linear(embed_dim, embed_dim)
+    self.v_proj = nn.Linear(embed_dim, embed_dim)
+    self.out_proj = nn.Linear(embed_dim, embed_dim)
+    self.dropout = nn.Dropout(dropout)
+
+  def split_heads(self, X):
+    return X.view(X.size(0), X.size(1), self.h, self.d).transpose(1,2)
+
+  def forward(self, qurey,key , value):
+    q = self.split_heads(self.q_proj(qurey))
+    k = self.split_heads(self.k_proj(key))
+    v = self.split_heads(self.v_proj(value))
+
+    scores = q @ k.transpose(2, 3) / (self.d ** 0.5)
+    weights = scores.softmax(dim=-1)
+
+    Z  = self.dropout(weights) @ v
+
+    Z = Z.transpose(1,2)
+    Z= Z.reshape(Z.size(0), Z.size(1), self.h * self.d)
+
+    return self.out_proj(Z), weights
+
+vocab = {
+    " اليوم":0, "الذكاء":1, "الاصطناعي":2, "يغير":3, "العالم":4
+}
+
+sentence = torch.tensor(
+    [[vocab["الذكاء"], vocab["الاصطناعي"], vocab["يغير"]]])
+
+embed_dim = 64
+embedding_layer = nn.Embedding(num_embeddings=len(vocab), embedding_dim=embed_dim)
+embedded_text= embedding_layer(sentence)
+
+query = embedded_text
+key = embedded_text
+value = embedded_text
+
+mha = MultiheadAttention(embed_dim=embed_dim, num_heads=4)
+output, weights = mha(query, key, value)
+
+
+
+print(f"output shape:{output.shape}")
+print(f"weights shape : {weights.shape}")
